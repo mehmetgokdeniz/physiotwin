@@ -7,6 +7,8 @@
 **Physics-Informed 3D Digital Twin & Predictive Maintenance Platform**  
 *Fizik-Tabanlı 3D Dijital İkiz ve Kestirimci Bakım Platformu*
 
+**[English](./README.md)** · **[Türkçe](./README.tr.md)**
+
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7%20strict-3178C6?logo=typescript&logoColor=white)](./tsconfig.base.json)
 [![Python](https://img.shields.io/badge/Python-3.12%20mypy%20strict-3776AB?logo=python&logoColor=white)](./services/ai-engine/pyproject.toml)
 [![React](https://img.shields.io/badge/React-18%20%2B%20R3F%203D-61DAFB?logo=react&logoColor=0B0F17)](./apps/web/package.json)
