@@ -1,0 +1,24 @@
+{
+  "name": "physiotwin-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PhysioTwin — Physics-Informed Predictive Maintenance & 3D Digital Twin Platform",
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@physiotwin/shared && npm run build --workspace=@physiotwin/api && npm run build --workspace=@physiotwin/web",
+    "typecheck": "npm run typecheck --workspace=@physiotwin/shared && npm run typecheck --workspace=@physiotwin/api && npm run typecheck --workspace=@physiotwin/web",
+    "lint": "eslint \"packages/shared/src/**/*.ts\" \"apps/api/src/**/*.ts\" \"apps/web/src/**/*.{ts,tsx}\"",
+    "test": "npm run test --workspace=@physiotwin/shared && npm run test --workspace=@physiotwin/api && npm run test --workspace=@physiotwin/web",
+    "verify:ts": "npm run typecheck && npm run lint && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^8.15.0",
+    "@typescript-eslint/parser": "^8.15.0",
+    "eslint": "^9.15.0",
+    "typescript": "^5.7.2"
+  }
+}

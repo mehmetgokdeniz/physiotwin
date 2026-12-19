@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme='dark'] {
+  --pt-bg-canvas: #0b0f17;
+  --pt-bg-surface: #121826;
+  --pt-bg-elevated: #1a2234;
+  --pt-border-subtle: #243049;
+  --pt-border-strong: #334569;
+  --pt-text-primary: #f1f5f9;
+  --pt-text-secondary: #94a3b8;
+  --pt-text-muted: #64748b;
+  --pt-brand-primary: #3b82f6;
+  --pt-brand-hover: #2563eb;
+  --pt-brand-soft: rgba(59, 130, 246, 0.14);
+}
+
+[data-theme='light'] {
+  --pt-bg-canvas: #f4f6f9;
+  --pt-bg-surface: #ffffff;
+  --pt-bg-elevated: #edf1f7;
+  --pt-border-subtle: #d7dfeb;
+  --pt-border-strong: #b8c5d9;
+  --pt-text-primary: #0f172a;
+  --pt-text-secondary: #475569;
+  --pt-text-muted: #64748b;
+  --pt-brand-primary: #2563eb;
+  --pt-brand-hover: #1d4ed8;
+  --pt-brand-soft: rgba(37, 99, 235, 0.1);
+}
+
+body {
+  background-color: var(--pt-bg-canvas);
+  color: var(--pt-text-primary);
+  font-family: Inter, system-ui, sans-serif;
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-mono {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}

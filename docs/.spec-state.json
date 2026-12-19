@@ -1,0 +1,20 @@
+{
+  "specForgeVersion": "1.0.0",
+  "projectName": "PhysioTwin",
+  "platform": "web",
+  "profile": "full",
+  "conversationLanguage": "tr",
+  "docsLanguage": "en",
+  "status": "READY_TO_CODE",
+  "currentPhase": 4,
+  "completedPhases": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "stackSummary": "React 18 + Three.js (R3F) + ECharts | NestJS 10 + Prisma + BullMQ + Socket.IO | Python 3.11 + FastAPI + PyTorch (PINN/TFT) + PatchCore + River/LightGBM/SHAP + LangGraph/Neo4j | TimescaleDB + Redis + Mosquitto TLS + MinIO | ESP32 IoT",
+  "verifyCommand": "./infra/scripts/verify.sh (Linux/macOS/CI) | .\\infra\\scripts\\verify.ps1 (Windows)",
+  "updatedAt": "2026-12-19T15:56:00+03:00",
+  "unlockedAt": "2026-12-19T15:56:00+03:00"
+}

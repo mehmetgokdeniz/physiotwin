@@ -1,0 +1,104 @@
+name: physiotwin
+
+services:
+  timescaledb:
+    image: timescale/timescaledb:2.17.2-pg16
+    container_name: physiotwin-timescaledb
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: physiotwin
+      POSTGRES_USER: physiotwin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-physiotwin_dev_change_me}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - timescaledb_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U physiotwin -d physiotwin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - physiotwin_internal
+
+  neo4j:
+    image: neo4j:5.26.0-community
+    container_name: physiotwin-neo4j
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-physiotwin_neo4j_change_me}
+      NEO4J_PLUGINS: '[]'
+    ports:
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:7474 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - physiotwin_internal
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: physiotwin-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - physiotwin_internal
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0.20
+    container_name: physiotwin-mosquitto
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1883:1883"
+      - "127.0.0.1:8883:8883"
+    volumes:
+      - ../mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ../mosquitto/acl:/mosquitto/config/acl:ro
+      - ../mosquitto/passwd:/mosquitto/config/passwd:ro
+      - ../mosquitto/certs:/mosquitto/certs:ro
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+    networks:
+      - physiotwin_internal
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: physiotwin-minio
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-physiotwin_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-physiotwin_minio_secret_change_me}
+    ports:
+      - "127.0.0.1:${MINIO_API_HOST_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_HOST_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - physiotwin_internal
+
+volumes:
+  timescaledb_data:
+  neo4j_data:
+  redis_data:
+  mosquitto_data:
+  mosquitto_log:
+  minio_data:
+
+networks:
+  physiotwin_internal:
+    driver: bridge

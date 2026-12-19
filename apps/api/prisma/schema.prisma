@@ -1,0 +1,363 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_DATABASE_URL")
+}
+
+enum UserRole {
+  FIELD_TECHNICIAN
+  MAINTENANCE_ENGINEER
+  SYSTEM_ADMIN
+
+  @@map("user_role")
+}
+
+enum MachineModelType {
+  ELECTRIC_MOTOR
+  BEARING_ASSEMBLY
+  TURBOFAN_ENGINE
+  CENTRIFUGAL_PUMP
+
+  @@map("machine_model_type")
+}
+
+enum MachineStatus {
+  HEALTHY
+  WARNING
+  CRITICAL
+  SENSOR_DRIFT
+  MAINTENANCE
+  OFFLINE
+
+  @@map("machine_status")
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  CRITICAL
+
+  @@map("alert_severity")
+}
+
+enum DriftClassification {
+  NONE
+  SUSPECTED_SENSOR_DRIFT
+  CORRELATED_DEGRADATION
+
+  @@map("drift_classification")
+}
+
+enum ModelFamily {
+  PINN_RUL
+  TFT_ATTENTION
+  PATCHCORE_VISUAL
+  SURVIVAL_RSF
+  COST_LIGHTGBM
+  BEARING_FFT_CLF
+
+  @@map("model_family")
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  IN_REVIEW
+  CLOSED
+  CANCELLED
+
+  @@map("ticket_status")
+}
+
+enum TechnicianFeedbackType {
+  TRUE_FAULT
+  FALSE_ALARM
+  SENSOR_DRIFT
+
+  @@map("technician_feedback_type")
+}
+
+enum KnowledgeDocumentStatus {
+  UPLOADED
+  INDEXING
+  READY
+  FAILED
+
+  @@map("knowledge_document_status")
+}
+
+model User {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String         @unique @db.VarChar(255)
+  fullName      String         @map("full_name") @db.VarChar(160)
+  passwordHash  String         @map("password_hash")
+  role          UserRole       @default(FIELD_TECHNICIAN)
+  isActive      Boolean        @default(true) @map("is_active")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  refreshTokens RefreshToken[]
+  auditLogs     AuditLog[]
+  knowledgeDocs KnowledgeDocument[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  familyId  String    @map("family_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId], map: "idx_refresh_tokens_family")
+  @@map("refresh_tokens")
+}
+
+model AuditLog {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorUserId  String?  @map("actor_user_id") @db.Uuid
+  action       String   @db.VarChar(80)
+  entityType   String   @map("entity_type") @db.VarChar(64)
+  entityId     String?  @map("entity_id") @db.Uuid
+  metadataJson Json     @default("{}") @map("metadata_json") @db.JsonB
+  ipAddress    String?  @map("ip_address") @db.VarChar(64)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  actor        User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId, createdAt(sort: Desc)], map: "idx_audit_log_actor_time")
+  @@index([entityType, entityId], map: "idx_audit_log_entity")
+  @@map("audit_log")
+}
+
+model ProductionLine {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String    @unique @db.VarChar(40)
+  name        String    @db.VarChar(120)
+  description String?
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  machines    Machine[]
+
+  @@map("production_lines")
+}
+
+model ThresholdProfile {
+  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  modelType           MachineModelType @unique @map("model_type")
+  warningRul          Float            @map("warning_rul")
+  criticalRul         Float            @map("critical_rul")
+  warningTempC        Float            @map("warning_temp_c")
+  criticalTempC       Float            @map("critical_temp_c")
+  warningVibRmsG      Float            @map("warning_vib_rms_g")
+  criticalVibRmsG     Float            @map("critical_vib_rms_g")
+  warningVisualScore  Float            @default(0.50) @map("warning_visual_score")
+  criticalVisualScore Float            @default(0.75) @map("critical_visual_score")
+  updatedAt           DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("threshold_profiles")
+}
+
+model Machine {
+  id                     String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productionLineId       String           @map("production_line_id") @db.Uuid
+  code                   String           @unique @db.VarChar(64)
+  name                   String           @db.VarChar(160)
+  modelType              MachineModelType @map("model_type")
+  manufacturerModel      String           @map("manufacturer_model") @db.VarChar(120)
+  mqttTopicKey           String           @unique @map("mqtt_topic_key") @db.VarChar(128)
+  glbStorageKey          String?          @map("glb_storage_key")
+  rtspStreamUrlEncrypted String?          @map("rtsp_stream_url_encrypted")
+  physicalParamsJson     Json             @map("physical_params_json") @db.JsonB
+  downtimeCostCents      BigInt           @map("downtime_cost_cents")
+  sparePartCostCents     BigInt           @map("spare_part_cost_cents")
+  plannedLaborCostCents  BigInt           @map("planned_labor_cost_cents")
+  estimatedRepairHours   Float            @default(4.0) @map("estimated_repair_hours")
+  leadTimeHours          Float            @default(24.0) @map("lead_time_hours")
+  ratedLifeUnits         Float            @default(200.0) @map("rated_life_units")
+  status                 MachineStatus    @default(OFFLINE)
+  lastSeenAt             DateTime?        @map("last_seen_at") @db.Timestamptz(6)
+  isArchived             Boolean          @default(false) @map("is_archived")
+  createdAt              DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  productionLine         ProductionLine   @relation(fields: [productionLineId], references: [id], onDelete: Restrict)
+  components             Component[]
+  sensorReadings         SensorReading[]
+  modelVersions          ModelVersion[]
+  predictions            Prediction[]
+  alerts                 Alert[]
+  visualInspections      VisualInspection[]
+  maintenanceTickets     MaintenanceTicket[]
+
+  @@index([productionLineId, status], map: "idx_machines_line_status")
+  @@map("machines")
+}
+
+model Component {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  machineId     String   @map("machine_id") @db.Uuid
+  name          String   @db.VarChar(120)
+  meshNodeName  String   @map("mesh_node_name") @db.VarChar(120)
+  componentType String   @map("component_type") @db.VarChar(80)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  machine       Machine  @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  @@unique([machineId, meshNodeName], map: "uq_component_machine_mesh")
+  @@map("components")
+}
+
+model SensorReading {
+  time              DateTime @db.Timestamptz(6)
+  machineId         String   @map("machine_id") @db.Uuid
+  tempC             Float    @map("temp_c")
+  ambientTempC      Float?   @map("ambient_temp_c")
+  vibX              Float    @map("vib_x")
+  vibY              Float    @map("vib_y")
+  vibZ              Float    @map("vib_z")
+  vibRmsG           Float    @map("vib_rms_g")
+  currentA          Float    @map("current_a")
+  gasPpm            Float?   @map("gas_ppm")
+  humidityPct       Float?   @map("humidity_pct")
+  fftPeakHz         Float?   @map("fft_peak_hz")
+  fftPeakAmp        Float?   @map("fft_peak_amp")
+  bearingFaultClass String?  @map("bearing_fault_class") @db.VarChar(32)
+  qualityFlag       String   @default("VALID") @map("quality_flag") @db.VarChar(32)
+  machine           Machine  @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  @@id([time, machineId])
+  @@index([machineId, time(sort: Desc)], map: "idx_sensor_readings_machine_time_desc")
+  @@map("sensor_readings")
+}
+
+model ModelVersion {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  modelFamily   ModelFamily  @map("model_family")
+  machineId     String?      @map("machine_id") @db.Uuid
+  versionTag    String       @map("version_tag") @db.VarChar(64)
+  storageKey    String       @map("storage_key")
+  metricsJson   Json         @map("metrics_json") @db.JsonB
+  datasetSource String       @map("dataset_source") @db.VarChar(120)
+  isActive      Boolean      @default(false) @map("is_active")
+  trainedAt     DateTime     @default(now()) @map("trained_at") @db.Timestamptz(6)
+  machine       Machine?     @relation(fields: [machineId], references: [id], onDelete: SetNull)
+  predictions   Prediction[]
+
+  @@map("model_versions")
+}
+
+model Prediction {
+  id                       String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  machineId                String              @map("machine_id") @db.Uuid
+  modelVersionId           String?             @map("model_version_id") @db.Uuid
+  time                     DateTime            @db.Timestamptz(6)
+  predictedRul             Float               @map("predicted_rul")
+  confidenceLow            Float               @map("confidence_low")
+  confidenceHigh           Float               @map("confidence_high")
+  physicsResidual          Float               @map("physics_residual")
+  driftFlag                DriftClassification @default(NONE) @map("drift_flag")
+  driftedChannel           String?             @map("drifted_channel") @db.VarChar(64)
+  riskScore                Float               @map("risk_score")
+  expectedFailureCostCents BigInt?             @map("expected_failure_cost_cents")
+  optimalTotalCostCents    BigInt?             @map("optimal_total_cost_cents")
+  recommendedMaintenanceAt DateTime?           @map("recommended_maintenance_at") @db.Timestamptz(6)
+  componentRiskJson        Json                @map("component_risk_json") @db.JsonB
+  tftAttentionJson         Json                @map("tft_attention_json") @db.JsonB
+  shapJson                 Json                @map("shap_json") @db.JsonB
+  createdAt                DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  machine                  Machine             @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  modelVersion             ModelVersion?       @relation(fields: [modelVersionId], references: [id], onDelete: SetNull)
+  alerts                   Alert[]
+
+  @@index([machineId, time(sort: Desc)], map: "idx_predictions_machine_time_desc")
+  @@map("predictions")
+}
+
+model Alert {
+  id                   String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  machineId            String        @map("machine_id") @db.Uuid
+  componentId          String?       @map("component_id") @db.Uuid
+  predictionId         String?       @map("prediction_id") @db.Uuid
+  severity             AlertSeverity
+  alertType            String        @map("alert_type") @db.VarChar(64)
+  rootCauseKey         String        @map("root_cause_key") @db.VarChar(120)
+  message              String
+  acknowledgedAt       DateTime?     @map("acknowledged_at") @db.Timestamptz(6)
+  acknowledgedByUserId String?       @map("acknowledged_by_user_id") @db.Uuid
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  machine              Machine           @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  prediction           Prediction?       @relation(fields: [predictionId], references: [id], onDelete: SetNull)
+  visualInspectionId   String?           @map("visual_inspection_id") @db.Uuid
+  visualInspection     VisualInspection? @relation(fields: [visualInspectionId], references: [id], onDelete: SetNull)
+
+  @@map("alerts")
+}
+
+model VisualInspection {
+  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  machineId          String        @map("machine_id") @db.Uuid
+  componentId        String?       @map("component_id") @db.Uuid
+  modelVersionId     String?       @map("model_version_id") @db.Uuid
+  sourceImageKey     String        @map("source_image_key")
+  heatmapMaskKey     String?       @map("heatmap_mask_key")
+  visualAnomalyScore Float         @map("visual_anomaly_score")
+  isAnomaly          Boolean       @map("is_anomaly")
+  capturedAt         DateTime      @map("captured_at") @db.Timestamptz(6)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  machine            Machine       @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  alerts             Alert[]
+
+  @@index([machineId, capturedAt(sort: Desc)], map: "idx_visual_inspections_machine_time_desc")
+  @@map("visual_inspections")
+}
+
+model KnowledgeDocument {
+  id               String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title            String                  @db.VarChar(200)
+  machineModel     String                  @map("machine_model") @db.VarChar(120)
+  storageKey       String                  @map("storage_key")
+  checksumSha256   String                  @map("checksum_sha256") @db.Char(64)
+  pageCount        Int?                    @map("page_count")
+  nodeCount        Int                     @default(0) @map("node_count")
+  status           KnowledgeDocumentStatus @default(UPLOADED)
+  errorMessage     String?                 @map("error_message")
+  uploadedByUserId String                  @map("uploaded_by_user_id") @db.Uuid
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  uploadedBy       User                    @relation(fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([machineModel, checksumSha256], map: "uq_knowledge_doc_model_hash")
+  @@map("knowledge_documents")
+}
+
+model MaintenanceTicket {
+  id                 String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  machineId          String                  @map("machine_id") @db.Uuid
+  componentId        String?                 @map("component_id") @db.Uuid
+  sourceAlertId      String?                 @map("source_alert_id") @db.Uuid
+  assignedToUserId   String?                 @map("assigned_to_user_id") @db.Uuid
+  approvedByUserId   String?                 @map("approved_by_user_id") @db.Uuid
+  rootCauseKey       String                  @map("root_cause_key") @db.VarChar(120)
+  severity           AlertSeverity
+  status             TicketStatus            @default(OPEN)
+  title              String                  @db.VarChar(200)
+  rootCauseAi        String?                 @map("root_cause_ai")
+  checklistMarkdown  String?                 @map("checklist_markdown")
+  citationsJson      Json                    @default("[]") @map("citations_json") @db.JsonB
+  technicianFeedback TechnicianFeedbackType? @map("technician_feedback")
+  feedbackNotes      String?                 @map("feedback_notes")
+  engineerNotes      String?                 @map("engineer_notes")
+  cancelReason       String?                 @map("cancel_reason")
+  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  closedAt           DateTime?               @map("closed_at") @db.Timestamptz(6)
+  machine            Machine                 @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  @@index([status, assignedToUserId, createdAt(sort: Desc)], map: "idx_tickets_status_assigned")
+  @@map("maintenance_tickets")
+}

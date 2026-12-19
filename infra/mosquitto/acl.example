@@ -1,0 +1,10 @@
+# PhysioTwin — Mosquitto Topic ACL Matrix
+# Core API consumer (read all machine telemetry & heartbeats)
+user physiotwin_api
+topic read physiotwin/+/telemetry
+topic read physiotwin/+/heartbeat
+
+# Simulator / Edge device template (write-only to assigned machine_id)
+# user esp32_machine_001
+# topic write physiotwin/machine_001/telemetry
+# topic write physiotwin/machine_001/heartbeat

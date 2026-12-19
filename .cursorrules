@@ -1,0 +1,32 @@
+# PhysioTwin — Cursor AI Constitution (.cursorrules)
+# Mirror of AGENTS.md — Follow docs/ as the Single Source of Truth.
+
+You are working on PhysioTwin (React 18 + Three.js/R3F | NestJS 10 + Prisma + BullMQ + Socket.IO | Python 3.11 + FastAPI + PyTorch/PINN/TFT/PatchCore + River/LightGBM/SHAP + LangGraph/Neo4j | TimescaleDB + Redis + Mosquitto TLS + MinIO | ESP32 IoT).
+
+ALWAYS read AGENTS.md and the relevant files in docs/ before writing code:
+- docs/GLOSSARY.md (canonical English names, zero forbidden synonyms)
+- docs/01_PRD.md (invariants INV-01..INV-09 & worked math examples)
+- docs/02_TRD_TECHNICAL_SPEC.md (API, MQTT, WS, ACID & env specs)
+- docs/03_APPFLOW.md (routes & Mermaid FSMs)
+- docs/04_DATABASE_SCHEMA.md (TimescaleDB DDL & Neo4j Cypher)
+- docs/05_UI_UX_DESIGN.md (Dark default + Light toggle design tokens)
+- docs/06_CODING_RULES.md (strict TS/Python rules & folder structure)
+- docs/07_IMPLEMENTATION_PLAN.md (strict sequential vertical slices)
+- docs/08_TESTING_STRATEGY.md (unit, integration & Playwright E2E)
+- docs/09_RBAC_PERMISSIONS.md (role matrix & anti-IDOR rules)
+- docs/ERROR_CATALOG.md (standard JSON error envelope & codes)
+- docs/PROD_CONFIG.md (pre-production security & MVTec AD license lock)
+
+Non-negotiable commandments:
+1. TypeScript strict (zero `any`); Python mypy --strict (zero untyped dict[str, Any] at boundaries).
+2. Validate all boundaries with Zod (TS) or Pydantic v2 extra="forbid" (Python).
+3. Money strictly integer USD cents (BIGINT/BigInt/int). Timestamps strictly ISO-8601 UTC (Z).
+4. Single-channel SUSPECTED_SENSOR_DRIFT never escalates to CRITICAL mechanical fault (INV-05).
+5. Two-step ticket closure: FIELD_TECHNICIAN -> IN_REVIEW -> MAINTENANCE_ENGINEER -> CLOSED (INV-06).
+6. sensor_readings, predictions, audit_log are append-only (INV-07).
+7. GraphRAG emits INSUFFICIENT_MANUAL_CONTEXT when zero manual citations exist (INV-08); sanitize markdown via rehype-sanitize.
+8. Wrap multi-table writes in prisma.$transaction.
+9. Max 200 lines per React component / NestJS controller / FastAPI router. Ban raw useEffect data fetching (use TanStack Query).
+10. Keep Dark/Light theme tokens consistent; render telemetry numbers in JetBrains Mono tabular-nums; drift is Violet (#8B5CF6), never red.
+11. Never commit secrets, .env, TLS keys, or data/raw/ datasets. Keep MVTec AD strictly non-commercial (INV-09).
+12. Never start Slice N+1 until Slice N passes verify (./infra/scripts/verify.sh or .\infra\scripts\verify.ps1). Close with Done / Remaining / Global Progress.
